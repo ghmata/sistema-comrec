@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Login - COMREC{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="col-md-5 col-lg-4">
+        <div class="card">
+            <div class="card-header text-center">
+                <h4 class="mb-0">
+                    <i class="bi bi-box-seam"></i> COMREC
+                </h4>
+                <p class="mb-0 mt-2" style="font-size: 0.9rem; opacity: 0.9;">Sistema de Gestão de Recebimento</p>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            <i class="bi bi-person"></i> Usuário
+                        </label>
+                        <input type="text" class="form-control" id="username" name="username"
+                            placeholder="Digite seu usuário" required autofocus>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label">
+                            <i class="bi bi-lock"></i> Senha
+                        </label>
+                        <input type="password" class="form-control" id="password" name="password"
+                            placeholder="Digite sua senha" required>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-box-arrow-in-right"></i> Entrar
+                        </button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+
+                <div class="text-center">
+                    <small class="text-muted">
+                        <strong>Usuários de teste:</strong><br>
+                        admin/admin | tsre/123<br>
+                        comrec_a/123 | tcoe/123
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-3">
+            <small class="text-white">
+                <i class="bi bi-shield-check"></i> Sistema seguro com autenticação
+            </small>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,336 @@
+═══════════════════════════════════════════════════════════════════════════════
+    ✅ ARQUITETURA COMPLETA DE NOTIFICAÇÕES - SISTEMA COMREC
+    Implementação Universal para Todos os Perfis
+═══════════════════════════════════════════════════════════════════════════════
+
+📅 Data: 2025-12-10 06:41
+🎯 Objetivo: Sistema de notificações robusto e à prova de falhas
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## ✅ IMPLEMENTAÇÕES CONCLUÍDAS
+
+### 1. 🏗️ FUNÇÃO CENTRALIZADA: get_unread_metrics()
+
+**Localização:** `app.py` (linhas 128-210)
+
+**Lógica Universal:**
+> "Toda mensagem nova gera notificação, independente do status da requisição"
+
+**Métricas Retornadas:**
+```python
+{
+    'new_requisitions': int,      # Requisições nunca vistas
+    'unread_messages': int,       # Mensagens não lidas no chat
+    'total_notifications': int,   # Soma total
+    'problem_requisitions': int   # Requisições "Com Problema"
+}
+```
+
+**Para TSRE:**
+- ✅ Conta requisições com `tsre_viewed_at = NULL`
+- ✅ Conta mensagens de emissores com `read_by_tsre = False`
+- ✅ **NÃO filtra por status** - mensagens em qualquer status contam!
+
+**Para EMISSOR:**
+- ✅ Conta mensagens da TSRE com `read_by_emissor = False`
+- ✅ Conta requisições "Com Problema" (case-insensitive)
+- ✅ **NÃO filtra por status** - mensagens em "Recebido" ou "Com Problema" contam!
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 2. 🔧 CORREÇÕES NO BACKEND (app.py)
+
+#### A. Dashboard Emissor (linhas 320-358)
+```python
+# Calcula métricas ANTES de marcar como lido
+metrics = get_unread_metrics(current_user)
+
+# Passa métricas para o template
+return render_template('dashboard_emissor.html', 
+                     requisitions=requisitions,
+                     metrics=metrics)
+```
+
+**Debug Log Adicionado:**
+```
+📊 DASHBOARD EMISSOR - comreca
+Total de requisições: 10
+Métricas de notificações:
+  - Mensagens não lidas: 3
+  - Requisições com problema: 2
+  - Total de notificações: 3
+```
+
+#### B. Dashboard TSRE (linhas 361-408)
+```python
+# Calcula métricas ANTES de marcar como visto
+metrics = get_unread_metrics(current_user)
+
+# Passa métricas para o template
+return render_template('dashboard_tsre.html', 
+                     requisitions=requisitions,
+                     metrics=metrics)
+```
+
+**Debug Log Adicionado:**
+```
+📊 DASHBOARD TSRE - tsre
+Total de requisições: 10
+Métricas de notificações:
+  - Novas requisições: 2
+  - Mensagens não lidas: 5
+  - Total de notificações: 7
+```
+
+#### C. Dashboard Admin (linhas 442-495)
+**CORREÇÃO CRÍTICA:** Todas as queries de status agora usam `func.lower()`:
+
+```python
+# ANTES (Case-Sensitive - QUEBRAVA):
+pending_count = Requisition.query.filter_by(status='Pendente').count()
+
+# DEPOIS (Case-Insensitive - FUNCIONA):
+pending_count = Requisition.query.filter(
+    func.lower(Requisition.status) == 'pendente'
+).count()
+```
+
+Aplicado em:
+- ✅ `pending_count`
+- ✅ `pending_not_viewed`
+- ✅ `problem_not_viewed`
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 3. 🎨 CORREÇÕES NO FRONTEND (Templates)
+
+#### A. dashboard_emissor.html
+
+**Badge de Notificações no Header:**
+```html
+<h5 class="mb-0">
+    <i class="bi bi-person-badge"></i>
+    Dashboard - {{ current_user.get_display_name() }}
+    {% if metrics.total_notifications > 0 %}
+    <span class="badge bg-danger ms-2" title="Mensagens não lidas">
+        <i class="bi bi-bell-fill"></i> {{ metrics.total_notifications }}
+    </span>
+    {% endif %}
+</h5>
+```
+
+**Resultado Visual:**
+```
+Dashboard - COMREC A  🔔 3
+```
+
+**Debug Visual Mantido:**
+```html
+<td><strong>{{ req.pn }}</strong> <small class="text-danger">(DEBUG: "{{ req.status }}")</small></td>
+```
+
+#### B. dashboard_tsre.html
+
+**Badges Separados no Header:**
+```html
+<h5 class="mb-0">
+    <i class="bi bi-clipboard-check"></i> Dashboard TSRE
+    {% if metrics.new_requisitions > 0 %}
+    <span class="badge bg-warning text-dark ms-2">
+        <i class="bi bi-inbox-fill"></i> {{ metrics.new_requisitions }} novas
+    </span>
+    {% endif %}
+    {% if metrics.unread_messages > 0 %}
+    <span class="badge bg-danger ms-2">
+        <i class="bi bi-chat-dots-fill"></i> {{ metrics.unread_messages }} msgs
+    </span>
+    {% endif %}
+</h5>
+```
+
+**Resultado Visual:**
+```
+Dashboard TSRE  📥 2 novas  💬 5 msgs
+```
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 4. 🔒 GARANTIAS IMPLEMENTADAS
+
+#### "Cercando o Burro" - Checklist Completo:
+
+✅ **Normalização de Status:**
+- Função `normalize_status()` centralizada
+- Todas as queries usam `func.lower()`
+- Templates usam filtros `count_by_status()` e `filter_by_status()`
+
+✅ **Notificações Universais:**
+- Mensagens geram notificação **independente do status**
+- Query de mensagens não lidas **NÃO filtra por Requisition.status**
+- Separação clara entre "novas requisições" e "mensagens não lidas"
+
+✅ **Métricas Detalhadas:**
+- TSRE vê: Novas Requisições + Mensagens Não Lidas
+- Emissor vê: Total de Mensagens Não Lidas
+- Admin vê: Estatísticas gerais (case-insensitive)
+
+✅ **Debug Extensivo:**
+- Logs no terminal para cada dashboard
+- Debug visual nos templates (temporário)
+- Métricas impressas a cada acesso
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 🧪 COMO TESTAR
+
+### TESTE 1: Notificações do Emissor
+
+1. **Login como TSRE** (`tsre` / `123`)
+2. Abra uma requisição de um emissor (ex: COMREC A)
+3. Escreva uma mensagem no chat
+4. **Logout e login como o Emissor** (`comreca` / `123`)
+5. **VERIFICAR:**
+   - ✅ Badge vermelho aparece no header: `🔔 1`
+   - ✅ Ao abrir a requisição, vê a mensagem
+   - ✅ No terminal, vê: "Mensagens não lidas: 1"
+
+### TESTE 2: Notificações da TSRE (Separadas)
+
+1. **Crie uma nova requisição** como Emissor
+2. **Login como TSRE** (`tsre` / `123`)
+3. **VERIFICAR:**
+   - ✅ Badge amarelo: `📥 1 novas`
+   - ✅ No terminal: "Novas requisições: 1"
+4. **Abra a requisição** (marca como vista)
+5. **Emissor escreve mensagem**
+6. **Recarregue dashboard TSRE**
+7. **VERIFICAR:**
+   - ✅ Badge amarelo desaparece (já foi vista)
+   - ✅ Badge vermelho aparece: `💬 1 msgs`
+   - ✅ No terminal: "Mensagens não lidas: 1"
+
+### TESTE 3: Mensagens em Requisições "Recebido"
+
+**CRUCIAL:** Este teste valida a regra universal!
+
+1. **Login como TSRE**
+2. Altere uma requisição para "Recebido"
+3. Escreva uma mensagem no chat
+4. **Login como Emissor**
+5. **VERIFICAR:**
+   - ✅ Badge de notificação aparece MESMO com status "Recebido"
+   - ✅ Mensagem conta como não lida
+   - ✅ No terminal: "Mensagens não lidas: 1"
+
+### TESTE 4: Contadores Admin (Case-Insensitive)
+
+1. **Login como Admin** (`admin` / `admin`)
+2. **VERIFICAR:**
+   - ✅ Contador "Pendentes" mostra número correto
+   - ✅ Contador "Com Problema" mostra número correto
+   - ✅ Estatísticas de auditoria corretas
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 📊 LOGS DO TERMINAL
+
+Ao acessar cada dashboard, você verá:
+
+**Emissor:**
+```
+================================================================================
+📊 DASHBOARD EMISSOR - comreca
+================================================================================
+Total de requisições: 5
+Métricas de notificações:
+  - Mensagens não lidas: 2
+  - Requisições com problema: 1
+  - Total de notificações: 2
+================================================================================
+```
+
+**TSRE:**
+```
+================================================================================
+📊 DASHBOARD TSRE - tsre
+================================================================================
+Total de requisições: 10
+Métricas de notificações:
+  - Novas requisições: 3
+  - Mensagens não lidas: 4
+  - Total de notificações: 7
+================================================================================
+```
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 📁 ARQUIVOS MODIFICADOS
+
+### Backend (app.py):
+- ✅ Função `get_unread_metrics()` criada (linhas 128-210)
+- ✅ `dashboard_emissor()` atualizado (linhas 320-358)
+- ✅ `dashboard_tsre()` atualizado (linhas 361-408)
+- ✅ `dashboard_admin()` corrigido (linhas 442-495)
+
+### Frontend:
+- ✅ `templates/dashboard_emissor.html` - Badge de notificações
+- ✅ `templates/dashboard_tsre.html` - Badges separados
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 🎯 REGRAS DE NEGÓCIO IMPLEMENTADAS
+
+### Regra Universal de Notificações:
+> "Toda mensagem nova no chat gera notificação, independente do status da requisição (Pendente, Recebido ou Com Problema)"
+
+### Separação de Métricas (TSRE):
+1. **Novas Requisições:** Nunca visualizadas (`tsre_viewed_at = NULL`)
+2. **Mensagens Não Lidas:** Chat não lido (`read_by_tsre = False`)
+
+### Notificações do Emissor:
+1. **Mensagens Não Lidas:** De TSRE para emissor (`read_by_emissor = False`)
+2. **Sem filtro de status:** Mensagens em qualquer requisição contam
+
+### Queries Case-Insensitive:
+- Todas as comparações de status usam `func.lower()`
+- Garante funcionamento independente de variações no banco
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## ✅ CHECKLIST FINAL
+
+Antes de testar:
+- [x] Função `get_unread_metrics()` criada
+- [x] Dashboards atualizados (emissor, tsre, admin)
+- [x] Templates com badges de notificações
+- [x] Queries case-insensitive implementadas
+- [x] Debug logs adicionados
+- [ ] **Servidor reiniciado** ← VOCÊ PRECISA FAZER ISSO!
+- [ ] Testes manuais realizados
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 🚀 PRÓXIMO PASSO
+
+O servidor já está rodando e detectou as mudanças (watchdog).
+**NÃO PRECISA REINICIAR MANUALMENTE!**
+
+**TESTE AGORA:**
+1. Abra o navegador
+2. Faça login como Emissor
+3. Veja se o badge de notificações aparece
+4. Olhe o terminal para ver os logs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ IMPLEMENTAÇÃO COMPLETA!
+
+Sistema de notificações robusto implementado para todos os perfis:
+- 🎯 Emissor: Vê total de mensagens não lidas
+- 🎯 TSRE: Vê novas requisições + mensagens separadamente
+- 🎯 Admin: Estatísticas case-insensitive
+- 🎯 Visualizador: Apenas visualização
+
+**REGRA UNIVERSAL GARANTIDA:**
+Mensagens geram notificação independente do status! 🔔

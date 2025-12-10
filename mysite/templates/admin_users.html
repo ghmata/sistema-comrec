@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão de Usuários - COMREC{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-people-fill"></i> Gestão de Usuários</h5>
+                <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                    <i class="bi bi-plus-circle"></i> Novo Usuário
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Username</th>
+                                <th>Perfil</th>
+                                <th>Tipo Emissor</th>
+                                <th>Admin</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>{{ user.id }}</td>
+                                <td>
+                                    <strong>{{ user.username }}</strong>
+                                    {% if user.id == current_user.id %}
+                                    <span class="badge bg-info">Você</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.role == 'admin' %}
+                                    <span class="badge bg-danger">Admin</span>
+                                    {% elif user.role == 'tsre' %}
+                                    <span class="badge bg-success">TSRE</span>
+                                    {% elif user.role == 'emissor' %}
+                                    <span class="badge bg-primary">Emissor</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ user.emissor_type or '-' }}</td>
+                                <td>
+                                    {% if user.is_admin %}
+                                    <i class="bi bi-check-circle-fill text-success"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill text-muted"></i>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.id != current_user.id %}
+                                    <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal"
+                                        data-bs-target="#resetPasswordModal{{ user.id }}">
+                                        <i class="bi bi-key"></i> Resetar Senha
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal"
+                                        data-bs-target="#deleteUserModal{{ user.id }}">
+                                        <i class="bi bi-trash"></i> Excluir
+                                    </button>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            <!-- Modal Resetar Senha -->
+                            <div class="modal fade" id="resetPasswordModal{{ user.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Resetar Senha - {{ user.username }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form method="POST" action="{{ url_for('reset_user_password', id=user.id) }}">
+                                            <div class="modal-body">
+                                                <div class="mb-3">
+                                                    <label for="new_password{{ user.id }}" class="form-label">Nova
+                                                        Senha</label>
+                                                    <input type="password" class="form-control"
+                                                        id="new_password{{ user.id }}" name="new_password" required
+                                                        minlength="3">
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary"
+                                                    data-bs-dismiss="modal">Cancelar</button>
+                                                <button type="submit" class="btn btn-warning">Resetar Senha</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Modal Excluir Usuário -->
+                            <div class="modal fade" id="deleteUserModal{{ user.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Excluir Usuário</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Tem certeza que deseja excluir o usuário <strong>{{ user.username
+                                                    }}</strong>?</p>
+                                            <p class="text-danger"><i class="bi bi-exclamation-triangle"></i> Esta ação
+                                                não pode ser desfeita!</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary"
+                                                data-bs-dismiss="modal">Cancelar</button>
+                                            <form method="POST" action="{{ url_for('delete_user', id=user.id) }}"
+                                                style="display: inline;">
+                                                <button type="submit" class="btn btn-danger">Excluir</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Criar Usuário -->
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Criar Novo Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('create_user') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" name="username" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Senha</label>
+                        <input type="password" class="form-control" id="password" name="password" required
+                            minlength="3">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Perfil</label>
+                        <select class="form-select" id="role" name="role" required onchange="toggleEmissorType()">
+                            <option value="">Selecione...</option>
+                            <option value="admin">Admin</option>
+                            <option value="tsre">TSRE</option>
+                            <option value="emissor">Emissor</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3" id="emissor_type_div" style="display: none;">
+                        <label for="emissor_type" class="form-label">Tipo Emissor</label>
+                        <select class="form-select" id="emissor_type" name="emissor_type">
+                            <option value="">Selecione...</option>
+                            <option value="COMREC A">COMREC A</option>
+                            <option value="COMREC B">COMREC B</option>
+                            <option value="COMREC C">COMREC C</option>
+                            <option value="COMREC D">COMREC D</option>
+                            <option value="COMREC SSS">COMREC SSS</option>
+                            <option value="TCOE">TCOE</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Criar Usuário</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleEmissorType() {
+        const role = document.getElementById('role').value;
+        const emissorTypeDiv = document.getElementById('emissor_type_div');
+        const emissorTypeSelect = document.getElementById('emissor_type');
+
+        if (role === 'emissor') {
+            emissorTypeDiv.style.display = 'block';
+            emissorTypeSelect.required = true;
+        } else {
+            emissorTypeDiv.style.display = 'none';
+            emissorTypeSelect.required = false;
+            emissorTypeSelect.value = '';
+        }
+    }
+</script>
+{% endblock %}

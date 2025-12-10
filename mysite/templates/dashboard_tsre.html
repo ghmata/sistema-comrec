@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard TSRE - COMREC{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-clipboard-check"></i> Dashboard TSRE
+                    {% if metrics.new_requisitions > 0 %}
+                    <span class="badge bg-warning text-dark ms-2" title="Novas requisições não visualizadas">
+                        <i class="bi bi-inbox-fill"></i> {{ metrics.new_requisitions }} novas
+                    </span>
+                    {% endif %}
+                    {% if metrics.unread_messages > 0 %}
+                    <span class="badge bg-danger ms-2" title="Mensagens não lidas no chat">
+                        <i class="bi bi-chat-dots-fill"></i> {{ metrics.unread_messages }} msgs
+                    </span>
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Filtros -->
+                <form method="GET" class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label for="emissor" class="form-label">Filtrar por Setor</label>
+                        <select class="form-select" id="emissor" name="emissor" onchange="this.form.submit()">
+                            <option value="">Todos os Setores</option>
+                            {% for emissor in emissores %}
+                            <option value="{{ emissor }}" {% if emissor_filter==emissor %}selected{% endif %}>
+                                {{ emissor }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label for="search" class="form-label">Buscar</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control" id="search" name="q"
+                                placeholder="PN, Nº Requisição, Nº OS ou SN..." value="{{ search_query or '' }}">
+                            <button class="btn btn-primary" type="submit">Buscar</button>
+                            {% if search_query or emissor_filter %}
+                            <a href="{{ url_for('dashboard_tsre') }}" class="btn btn-secondary">Limpar</a>
+                            {% endif %}
+                        </div>
+                        {% if search_query %}
+                        <small class="text-muted">Buscando por: "{{ search_query }}"</small>
+                        {% endif %}
+                    </div>
+                </form>
+
+                <!-- Abas de Navegação -->
+                <ul class="nav nav-tabs mb-3" id="requisitionTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending"
+                            type="button">
+                            <i class="bi bi-clock-history"></i> Pendentes
+                            <span class="badge bg-warning text-dark">{{ requisitions|count_by_status('Pendente')
+                                }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="received-tab" data-bs-toggle="tab" data-bs-target="#received"
+                            type="button">
+                            <i class="bi bi-check-circle"></i> Recebidas
+                            <span class="badge bg-success">{{ requisitions|count_by_status('Recebido') }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="problem-tab" data-bs-toggle="tab" data-bs-target="#problem"
+                            type="button">
+                            <i class="bi bi-exclamation-triangle"></i> Com Problemas
+                            <span class="badge bg-danger">{{ requisitions|count_by_status('Com Problema') }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Conteúdo das Abas -->
+                <div class="tab-content" id="requisitionTabsContent">
+                    <!-- Aba Pendentes -->
+                    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+                        {% set pending_reqs = requisitions|filter_by_status('Pendente') %}
+                        {% if pending_reqs %}
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-sm btn-info" onclick="selectAll('pending')">
+                                <i class="bi bi-check-all"></i> Selecionar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="deselectAll('pending')">
+                                <i class="bi bi-x"></i> Desmarcar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary"
+                                onclick="openBulkObservationModal('pending')">
+                                <i class="bi bi-chat-dots"></i> Observação em Massa
+                            </button>
+                            <button type="button" class="btn btn-sm btn-warning" onclick="generatePDF('pending')">
+                                <i class="bi bi-file-pdf"></i> Gerar PDF
+                            </button>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-pending"
+                                                onclick="toggleSelectAll('pending')"></th>
+
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in pending_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-pending" value="{{ req.id }}">
+                                        </td>
+
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-warning text-dark">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição pendente.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Recebidas -->
+                    <div class="tab-pane fade" id="received" role="tabpanel">
+                        {% set received_reqs = requisitions|filter_by_status('Recebido') %}
+                        {% if received_reqs %}
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-sm btn-info" onclick="selectAll('received')">
+                                <i class="bi bi-check-all"></i> Selecionar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="deselectAll('received')">
+                                <i class="bi bi-x"></i> Desmarcar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-warning" onclick="generatePDF('received')">
+                                <i class="bi bi-file-pdf"></i> Gerar PDF
+                            </button>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-received"
+                                                onclick="toggleSelectAll('received')"></th>
+
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in received_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-received" value="{{ req.id }}">
+                                        </td>
+
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-success">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição recebida.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Com Problemas -->
+                    <div class="tab-pane fade" id="problem" role="tabpanel">
+                        {% set problem_reqs = requisitions|filter_by_status('Com Problema') %}
+                        {% if problem_reqs %}
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-sm btn-info" onclick="selectAll('problem')">
+                                <i class="bi bi-check-all"></i> Selecionar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="deselectAll('problem')">
+                                <i class="bi bi-x"></i> Desmarcar Todos
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary"
+                                onclick="openBulkObservationModal('problem')">
+                                <i class="bi bi-chat-dots"></i> Observação em Massa
+                            </button>
+                            <button type="button" class="btn btn-sm btn-warning" onclick="generatePDF('problem')">
+                                <i class="bi bi-file-pdf"></i> Gerar PDF
+                            </button>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-problem"
+                                                onclick="toggleSelectAll('problem')"></th>
+
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in problem_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-problem" value="{{ req.id }}">
+                                        </td>
+
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-danger">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição com problemas.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Observação em Massa -->
+<div class="modal fade" id="bulkObservationModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-chat-dots"></i> Observação em Massa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('bulk_observation') }}" id="bulkObservationForm">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> <span id="selectedCount">0</span> requisição(ões)
+                        selecionada(s)
+                    </div>
+                    <div class="mb-3">
+                        <label for="bulk_message" class="form-label">Mensagem</label>
+                        <textarea class="form-control" id="bulk_message" name="message" rows="4" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send"></i> Enviar Observação
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Form para PDF (oculto) -->
+<form method="POST" action="{{ url_for('generate_pdf_report') }}" id="pdfForm" style="display: none;">
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nav-tabs .nav-link {
+        color: #667eea;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+    }
+
+    .nav-tabs .nav-link:hover {
+        border-color: #667eea;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleSelectAll(tab) {
+        const selectAllCheckbox = document.getElementById(`select-all-${tab}`);
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}`);
+        checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+    }
+
+    function selectAll(tab) {
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}`);
+        checkboxes.forEach(cb => cb.checked = true);
+        document.getElementById(`select-all-${tab}`).checked = true;
+    }
+
+    function deselectAll(tab) {
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}`);
+        checkboxes.forEach(cb => cb.checked = false);
+        document.getElementById(`select-all-${tab}`).checked = false;
+    }
+
+    function getSelectedIds(tab) {
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}:checked`);
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+
+    function openBulkObservationModal(tab) {
+        const selectedIds = getSelectedIds(tab);
+
+        if (selectedIds.length === 0) {
+            alert('Por favor, selecione pelo menos uma requisição!');
+            return;
+        }
+
+        // Atualizar contador
+        document.getElementById('selectedCount').textContent = selectedIds.length;
+
+        // Limpar form anterior
+        const form = document.getElementById('bulkObservationForm');
+        const existingInputs = form.querySelectorAll('input[name="requisition_ids[]"]');
+        existingInputs.forEach(input => input.remove());
+
+        // Adicionar IDs selecionados ao form
+        selectedIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'requisition_ids[]';
+            input.value = id;
+            form.appendChild(input);
+        });
+
+        // Abrir modal
+        const modal = new bootstrap.Modal(document.getElementById('bulkObservationModal'));
+        modal.show();
+    }
+
+    function generatePDF(tab) {
+        const selectedIds = getSelectedIds(tab);
+
+        if (selectedIds.length === 0) {
+            alert('Por favor, selecione pelo menos uma requisição!');
+            return;
+        }
+
+        // Limpar form anterior
+        const form = document.getElementById('pdfForm');
+        form.innerHTML = '';
+
+        // Adicionar IDs selecionados ao form
+        selectedIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'requisition_ids[]';
+            input.value = id;
+            form.appendChild(input);
+        });
+
+        // Submeter form
+        form.submit();
+    }
+</script>
+{% endblock %}

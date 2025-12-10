@@ -1,0 +1,336 @@
+═══════════════════════════════════════════════════════════════════════════════
+    🔍 DEPURAÇÃO RADICAL APLICADA - SISTEMA COMREC
+    Correção de Desconexão Backend ↔ Frontend
+═══════════════════════════════════════════════════════════════════════════════
+
+📅 Data: 2025-12-10 06:25
+🎯 Objetivo: Resolver desconexão entre banco de dados e templates HTML
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## ✅ CORREÇÕES APLICADAS
+
+### 1. 🔍 DEBUG LOGS NO BACKEND (app.py)
+
+**Localização:** Função `update_status()` (linhas 462-530)
+
+**O que foi adicionado:**
+```python
+# Logs extensivos que aparecem no terminal quando você altera um status:
+
+🔍 DEBUG UPDATE_STATUS - Requisição ID: X
+📥 Status RAW recebido do form: "..."
+📊 Status ATUAL no banco: "..."
+👤 Usuário alterando: tsre (ID: X, Role: tsre)
+✨ Status NORMALIZADO: "..."
+🔄 Mudança: "..." → "..."
+
+# Se criar notificação:
+🔔 GATILHO DE NOTIFICAÇÃO ATIVADO!
+🔔 Criando Observation automática...
+✅ Observation criada:
+   - Requisition ID: X
+   - User ID (autor): X
+   - Emissor da requisição: comreca (ID: X)
+   - read_by_tsre: True
+   - read_by_emissor: False (NOTIFICAÇÃO ATIVA)
+
+💾 Executando db.session.commit()...
+✅ Commit realizado com sucesso!
+```
+
+**Como usar:**
+- Olhe o terminal onde o Flask está rodando
+- Quando você alterar um status, verá TODOS esses logs
+- Isso mostra exatamente o que está acontecendo
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 2. 🎨 FILTROS JINJA2 CUSTOMIZADOS (app.py)
+
+**Localização:** Linhas 26-86
+
+**Filtros criados:**
+
+1. **`count_by_status`** - Conta requisições (case-insensitive)
+   ```jinja2
+   {{ requisitions|count_by_status('Com Problema') }}
+   ```
+   Substitui: `requisitions|selectattr('status', 'equalto', 'Com Problema')|list|length`
+
+2. **`filter_by_status`** - Filtra requisições (case-insensitive)
+   ```jinja2
+   {% set problem_reqs = requisitions|filter_by_status('Com Problema') %}
+   ```
+   Substitui: `requisitions|selectattr('status', 'equalto', 'Com Problema')|list`
+
+3. **`status_equals`** - Compara status (case-insensitive)
+   ```jinja2
+   {% if req.status|status_equals('Com Problema') %}
+   ```
+
+**Vantagem:** Funciona independente de como o status está salvo no banco
+- "Com Problema" ✓
+- "com problema" ✓
+- "COM PROBLEMA" ✓
+- " Com Problema " ✓
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 3. 📝 TEMPLATES CORRIGIDOS
+
+**Arquivos modificados:**
+- `templates/dashboard_emissor.html`
+- `templates/dashboard_tsre.html`
+
+**Mudanças:**
+
+#### ANTES (Case-Sensitive - QUEBRAVA):
+```jinja2
+<span class="badge">{{ requisitions|selectattr('status', 'equalto', 'Com Problema')|list|length }}</span>
+{% set problem_reqs = requisitions|selectattr('status', 'equalto', 'Com Problema')|list %}
+```
+
+#### DEPOIS (Case-Insensitive - FUNCIONA):
+```jinja2
+<span class="badge">{{ requisitions|count_by_status('Com Problema') }}</span>
+{% set problem_reqs = requisitions|filter_by_status('Com Problema') %}
+```
+
+#### DEBUG VISUAL TEMPORÁRIO:
+Adicionado em `dashboard_emissor.html`:
+```html
+<td><strong>{{ req.pn }}</strong> <small class="text-danger">(DEBUG: "{{ req.status }}")</small></td>
+```
+
+Isso mostra o status EXATO que está vindo do banco ao lado do PN.
+
+───────────────────────────────────────────────────────────────────────────────
+
+### 4. 🔔 NOTIFICAÇÃO AUTOMÁTICA APRIMORADA
+
+**Localização:** `update_status()` (linhas 479-497)
+
+**Gatilho:**
+```python
+if new_status == 'Com Problema' and old_status != 'Com Problema':
+    # Cria Observation automática
+    system_observation = Observation(
+        requisition_id=requisition.id,
+        user_id=current_user.id,  # TSRE
+        message='⚠️ Status alterado para Com Problema...',
+        read_by_tsre=True,      # TSRE não vê notificação própria
+        read_by_emissor=False   # Emissor vê bolinha vermelha
+    )
+    db.session.add(system_observation)
+```
+
+**Logs no terminal confirmam criação:**
+- Você verá "🔔 GATILHO DE NOTIFICAÇÃO ATIVADO!"
+- Detalhes da Observation criada
+- Confirmação de commit
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 🚀 INSTRUÇÕES DE TESTE
+
+### PASSO 1: REINICIAR O SERVIDOR
+
+```bash
+# No terminal onde o Flask está rodando:
+# Pressione Ctrl+C para parar
+
+# Depois reinicie:
+cd mysite
+python app.py
+```
+
+**IMPORTANTE:** Mantenha o terminal VISÍVEL para ver os logs de debug!
+
+───────────────────────────────────────────────────────────────────────────────
+
+### PASSO 2: VERIFICAR CONTADORES
+
+1. Abra o navegador
+2. Login como qualquer Emissor (ex: `comreca` / senha: `123`)
+3. **OLHE OS CONTADORES** nas abas:
+   - Pendentes: deve mostrar número correto
+   - Recebidas: deve mostrar número correto
+   - **Com Problemas: deve mostrar 4** (conforme migração)
+
+4. **OLHE O DEBUG VISUAL:**
+   - Ao lado do PN, você verá: `(DEBUG: "Recebido")` ou `(DEBUG: "Com Problema")`
+   - Isso mostra EXATAMENTE o que está no banco
+
+───────────────────────────────────────────────────────────────────────────────
+
+### PASSO 3: TESTAR MUDANÇA DE STATUS
+
+1. Login como TSRE (`tsre` / senha: `123`)
+2. Abra uma requisição com status "Recebido"
+3. Altere o status para "Com Problema"
+4. **OLHE O TERMINAL** - você deve ver:
+
+```
+================================================================================
+🔍 DEBUG UPDATE_STATUS - Requisição ID: X
+================================================================================
+📥 Status RAW recebido do form: 'Com Problema' (tipo: <class 'str'>)
+📊 Status ATUAL no banco: 'Recebido'
+👤 Usuário alterando: tsre (ID: 3, Role: tsre)
+✨ Status NORMALIZADO: 'Com Problema'
+🔄 Mudança: 'Recebido' → 'Com Problema'
+
+🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔
+🔔 GATILHO DE NOTIFICAÇÃO ATIVADO!
+🔔 Criando Observation automática...
+✅ Observation criada:
+   - Requisition ID: X
+   - User ID (autor): 3
+   - Emissor da requisição: comreca (ID: 4)
+   - read_by_tsre: True
+   - read_by_emissor: False (NOTIFICAÇÃO ATIVA)
+🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔🔔
+
+💾 Executando db.session.commit()...
+✅ Commit realizado com sucesso!
+================================================================================
+```
+
+5. **SE NÃO VER ESSES LOGS:**
+   - O formulário não está enviando corretamente
+   - Ou o servidor não reiniciou
+
+───────────────────────────────────────────────────────────────────────────────
+
+### PASSO 4: VERIFICAR NOTIFICAÇÃO
+
+1. Logout da TSRE
+2. Login como o Emissor daquela requisição (ex: `comreca` / `123`)
+3. **VERIFICAR:**
+   - ✅ Bolinha vermelha aparece na requisição?
+   - ✅ Ao abrir, vê a mensagem: "⚠️ Status alterado para Com Problema..."?
+
+───────────────────────────────────────────────────────────────────────────────
+
+### PASSO 5: VERIFICAR DEBUG VISUAL
+
+No dashboard do Emissor, ao lado do PN, você deve ver:
+
+```
+ABC123 (DEBUG: "Com Problema")
+```
+
+Isso confirma que o banco tem EXATAMENTE "Com Problema" (com maiúsculas corretas).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 🔍 DIAGNÓSTICO DE PROBLEMAS
+
+### SE OS CONTADORES AINDA MOSTRAREM 0:
+
+**Verifique o DEBUG VISUAL:**
+```
+PN123 (DEBUG: "com problema")  ← Lowercase!
+```
+
+Se aparecer lowercase, significa que:
+1. O banco TEM dados com problema
+2. Mas o `normalize_status()` não está sendo chamado ao salvar
+3. OU o script de migração não rodou
+
+**Solução:**
+```bash
+python fix_status_normalization.py
+```
+
+───────────────────────────────────────────────────────────────────────────────
+
+### SE A NOTIFICAÇÃO NÃO APARECER:
+
+**Verifique o terminal:**
+- Você viu "🔔 GATILHO DE NOTIFICAÇÃO ATIVADO!"?
+  - **SIM:** Notificação foi criada. Problema está na exibição.
+  - **NÃO:** Gatilho não disparou. Veja os logs de condição.
+
+**Logs de condição:**
+```
+ℹ️  Notificação NÃO criada (condição não atendida)
+   - new_status == 'Com Problema'? True/False
+   - old_status != 'Com Problema'? True/False
+```
+
+Se ambos forem `True`, mas não criou, há um bug no código.
+
+───────────────────────────────────────────────────────────────────────────────
+
+### SE O DEBUG VISUAL NÃO APARECER:
+
+Significa que o template não foi atualizado corretamente.
+
+**Verifique:**
+```bash
+# Procure por "(DEBUG:" nos templates
+grep -r "DEBUG:" templates/
+```
+
+Deve retornar linhas em:
+- `dashboard_emissor.html`
+
+───────────────────────────────────────────────────────────────────────────────
+
+### SE NADA FUNCIONAR:
+
+1. **Verifique se o servidor reiniciou:**
+   ```
+   # No terminal, deve aparecer:
+   * Running on http://0.0.0.0:5000
+   ```
+
+2. **Limpe o cache do navegador:**
+   - Ctrl+Shift+R (Windows/Linux)
+   - Cmd+Shift+R (Mac)
+
+3. **Verifique se os arquivos foram salvos:**
+   ```bash
+   # Procure pelos filtros customizados
+   grep -n "count_by_status" app.py
+   # Deve retornar linha ~43
+   ```
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 📋 CHECKLIST FINAL
+
+Antes de reportar que não funciona, verifique:
+
+- [ ] Servidor Flask foi reiniciado (Ctrl+C e `python app.py`)
+- [ ] Terminal está VISÍVEL e mostrando logs
+- [ ] Cache do navegador foi limpo (Ctrl+Shift+R)
+- [ ] Login com usuário correto (TSRE para alterar, Emissor para ver)
+- [ ] DEBUG visual aparece ao lado do PN
+- [ ] Ao alterar status, logs aparecem no terminal
+- [ ] Script de migração foi executado (`python fix_status_normalization.py`)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 📞 PRÓXIMOS PASSOS
+
+1. **REINICIE O SERVIDOR** (obrigatório!)
+2. **TESTE** seguindo os passos acima
+3. **COPIE E COLE** os logs do terminal aqui se algo não funcionar
+4. **TIRE SCREENSHOT** do debug visual se os contadores estiverem errados
+
+Com os logs e screenshots, posso identificar EXATAMENTE onde está o problema.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ DEPURAÇÃO RADICAL COMPLETA!
+
+Agora você tem:
+- 🔍 Logs extensivos no terminal
+- 🎨 Filtros case-insensitive nos templates
+- 📝 Debug visual mostrando status exato
+- 🔔 Notificações automáticas com confirmação
+
+REINICIE O SERVIDOR E TESTE! 🚀

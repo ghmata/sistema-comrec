@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Visualizador - COMREC{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-eye"></i> Dashboard Visualizador Global (Somente Leitura)
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Aviso Read-Only -->
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> <strong>Modo Somente Leitura:</strong> Você pode visualizar todas
+                    as requisições, mas não pode fazer alterações.
+                </div>
+
+                <!-- Filtros -->
+                <form method="GET" class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label for="emissor" class="form-label">Filtrar por Setor</label>
+                        <select class="form-select" id="emissor" name="emissor" onchange="this.form.submit()">
+                            <option value="">Todos os Setores</option>
+                            {% for emissor in emissores %}
+                            <option value="{{ emissor }}" {% if emissor_filter==emissor %}selected{% endif %}>
+                                {{ emissor }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+
+                <!-- Abas de Navegação -->
+                <ul class="nav nav-tabs mb-3" id="requisitionTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending"
+                            type="button">
+                            <i class="bi bi-clock-history"></i> Pendentes
+                            <span class="badge bg-warning text-dark">{{ requisitions|selectattr('status', 'equalto',
+                                'Pendente')|list|length }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="received-tab" data-bs-toggle="tab" data-bs-target="#received"
+                            type="button">
+                            <i class="bi bi-check-circle"></i> Recebidas
+                            <span class="badge bg-success">{{ requisitions|selectattr('status', 'equalto',
+                                'Recebido')|list|length }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="problem-tab" data-bs-toggle="tab" data-bs-target="#problem"
+                            type="button">
+                            <i class="bi bi-exclamation-triangle"></i> Com Problemas
+                            <span class="badge bg-danger">{{ requisitions|selectattr('status', 'equalto', 'Com
+                                Problema')|list|length }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Conteúdo das Abas -->
+                <div class="tab-content" id="requisitionTabsContent">
+                    <!-- Aba Pendentes -->
+                    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+                        {% set pending_reqs = requisitions|selectattr('status', 'equalto', 'Pendente')|list %}
+                        {% if pending_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in pending_reqs %}
+                                    <tr>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-warning text-dark">{{ req.status }}</span></td>
+                                        <td>
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição pendente.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Recebidas -->
+                    <div class="tab-pane fade" id="received" role="tabpanel">
+                        {% set received_reqs = requisitions|selectattr('status', 'equalto', 'Recebido')|list %}
+                        {% if received_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in received_reqs %}
+                                    <tr>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-success">{{ req.status }}</span></td>
+                                        <td>
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição recebida.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Com Problemas -->
+                    <div class="tab-pane fade" id="problem" role="tabpanel">
+                        {% set problem_reqs = requisitions|selectattr('status', 'equalto', 'Com Problema')|list %}
+                        {% if problem_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in problem_reqs %}
+                                    <tr>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-danger">{{ req.status }}</span></td>
+                                        <td>
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição com problemas.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nav-tabs .nav-link {
+        color: #667eea;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+    }
+
+    .nav-tabs .nav-link:hover {
+        border-color: #667eea;
+    }
+</style>
+{% endblock %}

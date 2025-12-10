@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Requisição #{{ requisition.id }} - COMREC{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Detalhes da Requisição -->
+    <div class="col-lg-7 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-file-text"></i> Requisição #{{ requisition.id }}
+                </h5>
+                {% if requisition.status == 'Pendente' %}
+                <span class="badge bg-warning text-dark">Pendente</span>
+                {% elif requisition.status == 'Recebido' %}
+                <span class="badge bg-success">Recebido</span>
+                {% elif requisition.status == 'Com Problema' %}
+                <span class="badge bg-danger">Com Problema</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong><i class="bi bi-calendar"></i> Data de Criação:</strong><br>
+                        {{ requisition.data_criacao.strftime('%d/%m/%Y às %H:%M') }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong><i class="bi bi-building"></i> Setor:</strong><br>
+                        <span class="badge bg-info">{{ requisition.creator.emissor_type }}</span>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="row mb-2">
+                    <div class="col-md-6">
+                        <strong>{{ 'Nº OS' if requisition.creator.emissor_type == 'TCOE' else 'Nº Requisição'
+                            }}:</strong><br>
+                        {{ requisition.get_requisition_number() }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>PN (Part Number):</strong><br>
+                        <code class="bg-light p-1 rounded">{{ requisition.pn }}</code>
+                    </div>
+                </div>
+
+                <div class="row mb-2">
+                    <div class="col-md-6">
+                        <strong>SN (Serial Numbers):</strong><br>
+                        {% set sn_list = requisition.get_sn_list() %}
+                        {% if sn_list %}
+                        {% for sn in sn_list %}
+                        <span class="badge bg-secondary me-1 mb-1">{{ sn }}</span>
+                        {% endfor %}
+                        {% else %}
+                        -
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Quantidade:</strong><br>
+                        {{ requisition.quantidade or '-' }}
+                    </div>
+                </div>
+
+                <div class="row mb-2">
+                    <div class="col-md-6">
+                        <strong>UE (Unidade Executora):</strong><br>
+                        {{ requisition.ue or '-' }}
+                    </div>
+                    {% if requisition.creator.emissor_type == 'TCOE' %}
+                    <div class="col-md-6">
+                        <strong>Ficha Histórico:</strong><br>
+                        {% if requisition.ficha_historico %}
+                        <span class="badge bg-success">Sim</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Não</span>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div class="col-md-6">
+                        <strong>DANFE:</strong><br>
+                        {{ requisition.danfe or '-' }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <hr>
+
+                <div class="row">
+                    <div class="col-12">
+                        <strong>Criado por:</strong><br>
+                        {{ requisition.creator.username }}
+                    </div>
+                </div>
+
+                <!-- Alterar Status (apenas TSRE) -->
+                {% if current_user.role == 'tsre' %}
+                <hr>
+                <form method="POST" action="{{ url_for('update_status', id=requisition.id) }}" class="row g-3">
+                    <input type="hidden" name="from_detail" value="1">
+                    <div class="col-md-8">
+                        <label for="status" class="form-label">
+                            <strong>Alterar Status:</strong>
+                        </label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="Pendente" {% if requisition.status=='Pendente' %}selected{% endif %}>
+                                Pendente
+                            </option>
+                            <option value="Recebido" {% if requisition.status=='Recebido' %}selected{% endif %}>
+                                Recebido
+                            </option>
+                            <option value="Com Problema" {% if requisition.status=='Com Problema' %}selected{% endif %}>
+                                Com Problema
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-check-circle"></i> Atualizar
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Botão Voltar -->
+        <div class="mt-3">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Voltar ao Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Sistema de Chat/Observações -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-chat-dots"></i> Observações
+                </h5>
+            </div>
+            <div class="card-body" style="max-height: 500px; overflow-y: auto;">
+                {% if requisition.observations %}
+                {% for obs in requisition.observations|sort(attribute='created_at') %}
+                <div class="card mb-3 {% if obs.author.id == current_user.id %}bg-light{% endif %}">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong class="text-primary">
+                                <i class="bi bi-person-circle"></i> {{ obs.author.username }}
+                                {% if obs.author.emissor_type %}
+                                <small class="badge bg-info">{{ obs.author.emissor_type }}</small>
+                                {% elif obs.author.role == 'tsre' %}
+                                <small class="badge bg-success">TSRE</small>
+                                {% elif obs.author.role == 'admin' %}
+                                <small class="badge bg-danger">Admin</small>
+                                {% endif %}
+                            </strong>
+                            <small class="text-muted">
+                                <i class="bi bi-clock"></i>
+                                {{ obs.created_at.strftime('%d/%m/%Y %H:%M') }}
+                            </small>
+                        </div>
+                        <p class="mb-0">{{ obs.message }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-chat" style="font-size: 3rem;"></i>
+                    <p class="mt-2">Nenhuma observação ainda.</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <form method="POST" action="{{ url_for('add_observation', id=requisition.id) }}">
+                    <div class="mb-2">
+                        <label for="message" class="form-label">
+                            <strong>Nova Observação:</strong>
+                        </label>
+                        <textarea class="form-control" id="message" name="message" rows="3"
+                            placeholder="Digite sua mensagem..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-send"></i> Enviar Mensagem
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto-scroll para a última mensagem
+    window.onload = function () {
+        const chatBody = document.querySelector('.card-body[style*="overflow-y"]');
+        if (chatBody) {
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+    };
+</script>
+{% endblock %}

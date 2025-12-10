@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Emissor - COMREC{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-person-badge"></i>
+                    Dashboard - {{ current_user.get_display_name() }}
+                    {% if metrics.total_notifications > 0 %}
+                    <span class="badge bg-danger ms-2" title="Mensagens não lidas">
+                        <i class="bi bi-bell-fill"></i> {{ metrics.total_notifications }}
+                    </span>
+                    {% endif %}
+                </h5>
+                <button type="button" class="btn btn-light" data-bs-toggle="modal"
+                    data-bs-target="#newRequisitionModal">
+                    <i class="bi bi-plus-circle"></i> Nova Requisição
+                </button>
+            </div>
+            <div class="card-body">
+                <!-- NOVA FEATURE: Barra de Pesquisa -->
+                <form method="GET" class="mb-3">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" name="q"
+                            placeholder="Buscar por PN, Nº Requisição, Nº OS ou SN..." value="{{ search_query or '' }}">
+                        <button class="btn btn-primary" type="submit">Buscar</button>
+                        {% if search_query %}
+                        <a href="{{ url_for('dashboard_emissor') }}" class="btn btn-secondary">Limpar</a>
+                        {% endif %}
+                    </div>
+                    {% if search_query %}
+                    <small class="text-muted">Buscando por: "{{ search_query }}"</small>
+                    {% endif %}
+                </form>
+
+                <!-- Abas de Navegação -->
+                <ul class="nav nav-tabs mb-3" id="requisitionTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending"
+                            type="button">
+                            <i class="bi bi-clock-history"></i> Pendentes
+                            <span class="badge bg-warning text-dark">{{ requisitions|count_by_status('Pendente')
+                                }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="received-tab" data-bs-toggle="tab" data-bs-target="#received"
+                            type="button">
+                            <i class="bi bi-check-circle"></i> Recebidas
+                            <span class="badge bg-success">{{ requisitions|count_by_status('Recebido') }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="problem-tab" data-bs-toggle="tab" data-bs-target="#problem"
+                            type="button">
+                            <i class="bi bi-exclamation-triangle"></i> Com Problemas
+                            <span class="badge bg-danger">{{ requisitions|count_by_status('Com Problema') }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Conteúdo das Abas -->
+                <div class="tab-content" id="requisitionTabsContent">
+                    <!-- Aba Pendentes -->
+                    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+                        {% set pending_reqs = requisitions|filter_by_status('Pendente') %}
+                        {% if pending_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
+                                        </th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in pending_reqs %}
+                                    <tr {% if req.has_unread_observations_by_emissor() %}class="unread-row" {% endif %}>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong> <small class="text-muted">(DEBUG: "{{
+                                                req.status }}")</small></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-warning text-dark">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição pendente.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Recebidas -->
+                    <div class="tab-pane fade" id="received" role="tabpanel">
+                        {% set received_reqs = requisitions|filter_by_status('Recebido') %}
+                        {% if received_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
+                                        </th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in received_reqs %}
+                                    <tr>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong> <small class="text-muted">(DEBUG: "{{
+                                                req.status }}")</small></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-success">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição recebida.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Com Problemas -->
+                    <div class="tab-pane fade" id="problem" role="tabpanel">
+                        {% set problem_reqs = requisitions|filter_by_status('Com Problema') %}
+                        {% if problem_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
+                                        </th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in problem_reqs %}
+                                    <tr {% if req.has_unread_observations_by_emissor() %}class="unread-row" {% endif %}>
+                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong> <small class="text-danger">(DEBUG: "{{
+                                                req.status }}")</small></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-danger">{{ req.status }}</span></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}"
+                                                class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição com problemas.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nova Requisição -->
+<div class="modal fade" id="newRequisitionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i> Nova Requisição - {{ current_user.emissor_type }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('new_requisition') }}">
+                <div class="modal-body">
+                    {% if current_user.emissor_type == 'TCOE' %}
+                    <!-- Formulário TCOE -->
+                    <div class="mb-3">
+                        <label for="nr_os" class="form-label">Nº OS <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="nr_os" name="nr_os" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="tipo_os" class="form-label">Tipo de OS <span class="text-danger">*</span></label>
+                        <select class="form-select" id="tipo_os" name="tipo_os" required>
+                            <option value="">Selecione...</option>
+                            <option value="Conclusão">Conclusão</option>
+                            <option value="Cancelamento">Cancelamento</option>
+                            <option value="Alienável">Alienável</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="pn" class="form-label">PN (Part Number) <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="pn" name="pn" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="sn" class="form-label">SN (Serial Numbers) <span
+                                class="text-danger">*</span></label>
+                        <textarea class="form-control" id="sn" name="sn" rows="3" required
+                            placeholder="Digite os SNs separados por vírgula ou quebra de linha"></textarea>
+                        <div class="form-text">Você pode inserir múltiplos SNs separados por vírgula ou quebra de linha
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="quantidade" class="form-label">Quantidade <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="quantidade" name="quantidade" min="1"
+                                    required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="ue" class="form-label">UE <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="ue" name="ue" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="ficha_historico" name="ficha_historico">
+                        <label class="form-check-label" for="ficha_historico">Ficha Histórico</label>
+                    </div>
+
+                    {% else %}
+                    <!-- Formulário COMREC -->
+                    <div class="mb-3">
+                        <label for="nr_requisicao" class="form-label">Nº Requisição <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="nr_requisicao" name="nr_requisicao" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="pn" class="form-label">PN (Part Number) <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="pn" name="pn" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="sn" class="form-label">SN (Serial Numbers)</label>
+                        <textarea class="form-control" id="sn" name="sn" rows="3"
+                            placeholder="Opcional: Digite os SNs separados por vírgula ou quebra de linha"></textarea>
+                        <div class="form-text">Campo opcional. Você pode inserir múltiplos SNs separados por vírgula ou
+                            quebra de linha</div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="quantidade" class="form-label">Quantidade <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="quantidade" name="quantidade" min="1"
+                                    required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="ue" class="form-label">UE <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="ue" name="ue" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="danfe" class="form-label">DANFE <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="danfe" name="danfe" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="lote" class="form-label">Lote</label>
+                        <input type="text" class="form-control" id="lote" name="lote" onkeyup="toggleDataValidade()">
+                        <div class="form-text">Campo opcional</div>
+                    </div>
+
+                    <div class="mb-3" id="data_validade_div" style="display: none;">
+                        <label for="data_validade" class="form-label">Data de Validade <span
+                                class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="data_validade" name="data_validade">
+                        <div class="form-text">Obrigatório quando o Lote é informado</div>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Criar Requisição
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nav-tabs .nav-link {
+        color: #667eea;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+    }
+
+    .nav-tabs .nav-link:hover {
+        border-color: #667eea;
+    }
+
+    /* Correção de Z-Index para modais */
+    .modal {
+        z-index: 1055 !important;
+    }
+
+    .modal-backdrop {
+        z-index: 1050 !important;
+    }
+
+    .table-responsive {
+        z-index: 1 !important;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleDataValidade() {
+        const loteInput = document.getElementById('lote');
+        const dataValidadeDiv = document.getElementById('data_validade_div');
+        const dataValidadeInput = document.getElementById('data_validade');
+
+        if (loteInput.value.trim().length > 0) {
+            // Se lote preenchido, mostrar e tornar obrigatório
+            dataValidadeDiv.style.display = 'block';
+            dataValidadeInput.required = true;
+        } else {
+            // Se lote vazio, ocultar e remover obrigatoriedade
+            dataValidadeDiv.style.display = 'none';
+            dataValidadeInput.required = false;
+            dataValidadeInput.value = ''; // Limpar valor
+        }
+    }
+</script>
+{% endblock %}
