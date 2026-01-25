@@ -1,0 +1,6 @@
+
+Measurements for observations:
+Columns: ['id', 'requisition_id', 'user_id', 'message', 'created_at', 'read_by_tsre', 'read_by_emissor']
+
+Measurements for material_views:
+Columns: ['id', 'requisition_id', 'user_id', 'viewed_at', 'last_modified_at_view']

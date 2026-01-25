@@ -27,7 +27,7 @@
                     </div>
                     <div class="col-md-6">
                         <strong><i class="bi bi-building"></i> Setor:</strong><br>
-                        <span class="badge bg-info">{{ requisition.creator.emissor_type }}</span>
+                        <span class="badge bg-info">{{ requisition.get_display_sector() }}</span>
                     </div>
                 </div>
 
@@ -89,8 +89,23 @@
 
                 <div class="row">
                     <div class="col-12">
-                        <strong>Criado por:</strong><br>
-                        {{ requisition.creator.username }}
+                        <div class="bg-light p-3 rounded">
+                            <h6 class="mb-2 border-bottom pb-2"><i class="bi bi-shield-lock"></i> Auditoria de Registro</h6>
+                            <div class="row g-2">
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Criado por:</small>
+                                    <strong><i class="bi bi-person"></i> {{ requisition.creator.get_display_name() }}</strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Setor:</small>
+                                    <strong><i class="bi bi-building"></i> {{ requisition.get_display_sector() or 'N/A' }}</strong>
+                                </div>
+                                <div class="col-12 mt-2">
+                                    <small class="text-muted d-block">Data do Registro:</small>
+                                    <span><i class="bi bi-calendar3"></i> {{ requisition.data_criacao.strftime('%d/%m/%Y às %H:%M:%S') }}</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -125,11 +140,51 @@
             </div>
         </div>
 
-        <!-- Botão Voltar -->
-        <div class="mt-3">
+        <!-- Botões de Ação -->
+        <div class="mt-3 d-flex gap-2">
             <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
-                <i class="bi bi-arrow-left"></i> Voltar ao Dashboard
+                <i class="bi bi-arrow-left"></i> Voltar
             </a>
+            {% if requisition.history %}
+            <button type="button" class="btn btn-info text-white" data-bs-toggle="modal"
+                data-bs-target="#historyModal">
+                <i class="bi bi-clock-history"></i> Ver Histórico de Alterações
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Modal Histórico -->
+    <div class="modal fade" id="historyModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-clock-history"></i> Histórico de Alterações</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Data/Hora</th>
+                                    <th>Editor</th>
+                                    <th>Motivo da Edição</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in requisition.history|sort(attribute='edited_at', reverse=True) %}
+                                <tr>
+                                    <td>{{ item.edited_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td>{{ item.editor.get_display_name() }}</td>
+                                    <td>{{ item.reason }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

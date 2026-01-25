@@ -1,0 +1,12 @@
+Checking database at: D:\Automação - TSRE\CHAREC\mysite\instance\comrec.db
+
+Measurements for users:
+Columns: ['id', 'username', 'password_hash', 'role', 'emissor_type', 'is_admin']
+
+Measurements for requisitions:
+Columns: ['id', 'data_criacao', 'user_id', 'nr_requisicao', 'nr_os', 'tipo_os', 'pn', 'sn', 'quantidade', 'ue', 'ficha_historico', 'danfe', 'lote', 'data_validade', 'status', 'tsre_viewed_at', 'user_viewed_feedback_at', 'status_changed_at', 'status_confirmed_by_user_at']
+
+Users content:
+(1, 'admin', 'scrypt:32768:8:1$5HEA4fD1Nc3jVpZf$8f2a4d4492b0c7f0f6ec4a5e73aa1b84602f3c0d9b9b005f0c326a1143c0feb00c94100cb9ea3fc72a1876df84a478acfcafaa88c460cf8efa2ff0ddbeed30ac', 'admin', None, 1)
+(2, 'visualizador', 'scrypt:32768:8:1$7W0Xsep0xbknASay$cac8e06ee1e0bc78235ebe0c6fa9836de1ef1f14c09957db47eedb8e88f97b034d6db74a781c95bd3307de46d040f66f810bfc1a0249d7c96fad0edcb6958730', 'visualizador', None, 0)
+(3, 'tsre', 'scrypt:32768:8:1$HuODIe9oX5MVFLJs$34270e6e031320308f4fe8c47a7cb691c8de57efadf4c5642245309c5e51d3a972806957db95924a717c4a44be4a298c0d01af7fef493e3a725417e0edac51bd', 'tsre', None, 0)

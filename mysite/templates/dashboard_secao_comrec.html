@@ -1,0 +1,767 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Seção COMREC - COMREC{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-person-workspace"></i> Dashboard SEÇÃO COMREC
+                </h5>
+                <div>
+                    <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#exportExcelModal">
+                        <i class="bi bi-file-earmark-excel"></i> Exportar
+                    </button>
+                    <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#newRequisitionModal">
+                        <i class="bi bi-plus-circle"></i> Nova Requisição
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Filtros -->
+                <form method="GET" class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label for="emissor" class="form-label">Filtrar por Setor</label>
+                        <select class="form-select" id="emissor" name="emissor" onchange="this.form.submit()">
+                            <option value="">Todos os Setores</option>
+                            {% for emissor in emissores_filter_list %}
+                            <option value="{{ emissor }}" {% if emissor_filter==emissor %}selected{% endif %}>
+                                {{ emissor }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label for="search" class="form-label">Buscar</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control" id="search" name="q"
+                                placeholder="PN, Nº Requisição, Nº OS ou SN..." value="{{ search_query or '' }}">
+                            <button class="btn btn-primary" type="submit">Buscar</button>
+                            {% if search_query or emissor_filter %}
+                            <a href="{{ url_for('dashboard_secao_comrec') }}" class="btn btn-secondary">Limpar</a>
+                            {% endif %}
+                        </div>
+                        {% if search_query %}
+                        <small class="text-muted">Buscando por: "{{ search_query }}"</small>
+                        {% endif %}
+                    </div>
+                </form>
+
+                <!-- Ações em Massa -->
+                <div class="mb-3 d-flex justify-content-end">
+                    <button type="button" class="btn btn-warning me-2" onclick="submitBulkAction('active', '{{ url_for('bulk_view') }}')">
+                        <i class="bi bi-check2-all"></i> Visualizar Selecionadas
+                    </button>
+                </div>
+
+                <!-- Abas de Navegação -->
+                <ul class="nav nav-tabs mb-3" id="requisitionTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending"
+                            type="button">
+                            <i class="bi bi-clock-history"></i> Pendentes
+                            <span class="badge bg-warning text-dark">{{ requisitions|count_by_status('Pendente') }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="received-tab" data-bs-toggle="tab" data-bs-target="#received"
+                            type="button">
+                            <i class="bi bi-check-circle"></i> Recebidas
+                            <span class="badge bg-success">{{ requisitions|count_by_status('Recebido') }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="problem-tab" data-bs-toggle="tab" data-bs-target="#problem"
+                            type="button">
+                            <i class="bi bi-exclamation-triangle"></i> Com Problemas
+                            <span class="badge bg-danger">{{ requisitions|count_by_status('Com Problema') }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Conteúdo das Abas -->
+                <div class="tab-content" id="requisitionTabsContent">
+                    <!-- Aba Pendentes -->
+                    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+                        {% set pending_reqs = requisitions|filter_by_status('Pendente') %}
+                        {% if pending_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-pending" onclick="toggleSelectAll('pending')"></th>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Cadastrado por</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in pending_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-pending" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Atualização"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}
+                                        </td>
+                                        <td><span class="badge bg-info">{{ req.get_display_sector() }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-warning text-dark">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-secondary" 
+                                                data-id="{{ req.id }}"
+                                                data-pn="{{ req.pn }}"
+                                                data-sn="{{ req.sn or '' }}"
+                                                data-qtd="{{ req.quantidade }}"
+                                                data-ue="{{ req.ue }}"
+                                                data-danfe="{{ req.danfe or '' }}"
+                                                data-lote="{{ req.lote or '' }}"
+                                                data-validade="{{ req.data_validade or '' }}"
+                                                data-req-no="{{ req.nr_requisicao or '' }}"
+                                                data-os-no="{{ req.nr_os or '' }}"
+                                                data-tipo-os="{{ req.tipo_os or '' }}"
+                                                data-creator-type="{{ req.creator.emissor_type }}"
+                                                onclick="openEditModalFromData(this)">
+                                                <i class="bi bi-pencil"></i> Editar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição pendente.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Recebidas -->
+                    <div class="tab-pane fade" id="received" role="tabpanel">
+                        {% set received_reqs = requisitions|filter_by_status('Recebido') %}
+                        {% if received_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-received" onclick="toggleSelectAll('received')"></th>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Cadastrado por</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in received_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-received" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Atualização"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}
+                                        </td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-success">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-secondary" 
+                                                data-id="{{ req.id }}"
+                                                data-pn="{{ req.pn }}"
+                                                data-sn="{{ req.sn or '' }}"
+                                                data-qtd="{{ req.quantidade }}"
+                                                data-ue="{{ req.ue }}"
+                                                data-danfe="{{ req.danfe or '' }}"
+                                                data-lote="{{ req.lote or '' }}"
+                                                data-validade="{{ req.data_validade or '' }}"
+                                                data-req-no="{{ req.nr_requisicao or '' }}"
+                                                data-os-no="{{ req.nr_os or '' }}"
+                                                data-tipo-os="{{ req.tipo_os or '' }}"
+                                                data-creator-type="{{ req.creator.emissor_type }}"
+                                                onclick="openEditModalFromData(this)">
+                                                <i class="bi bi-pencil"></i> Editar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição recebida.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Aba Com Problemas -->
+                    <div class="tab-pane fade" id="problem" role="tabpanel">
+                        {% set problem_reqs = requisitions|filter_by_status('Com Problema') %}
+                        {% if problem_reqs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="select-all-problem" onclick="toggleSelectAll('problem')"></th>
+                                        <th>Data</th>
+                                        <th>Emissor</th>
+                                        <th>Nº Req/OS</th>
+                                        <th>PN</th>
+                                        <th>Qtd</th>
+                                        <th>Status</th>
+                                        <th>Cadastrado por</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for req in problem_reqs %}
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-problem" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Atualização"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}
+                                        </td>
+                                        <td><span class="badge bg-info">{{ req.creator.emissor_type }}</span></td>
+                                        <td>{{ req.get_requisition_number() }}</td>
+                                        <td><strong>{{ req.pn }}</strong></td>
+                                        <td>{{ req.quantidade }}</td>
+                                        <td><span class="badge bg-danger">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                            <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
+                                                <i class="bi bi-envelope-fill"></i>
+                                            </span>
+                                            {% endif %}
+                                            <a href="{{ url_for('requisition_detail', id=req.id) }}" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> Ver
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-secondary" 
+                                                data-id="{{ req.id }}"
+                                                data-pn="{{ req.pn }}"
+                                                data-sn="{{ req.sn or '' }}"
+                                                data-qtd="{{ req.quantidade }}"
+                                                data-ue="{{ req.ue }}"
+                                                data-danfe="{{ req.danfe or '' }}"
+                                                data-lote="{{ req.lote or '' }}"
+                                                data-validade="{{ req.data_validade or '' }}"
+                                                data-req-no="{{ req.nr_requisicao or '' }}"
+                                                data-os-no="{{ req.nr_os or '' }}"
+                                                data-tipo-os="{{ req.tipo_os or '' }}"
+                                                data-creator-type="{{ req.creator.emissor_type }}"
+                                                onclick="openEditModalFromData(this)">
+                                                <i class="bi bi-pencil"></i> Editar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> Nenhuma requisição com problemas.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nova Requisição (Dinâmico) -->
+<div class="modal fade" id="newRequisitionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i> Nova Requisição - SEÇÃO COMREC
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('new_requisition') }}">
+                <div class="modal-body">
+                    <!-- Seleção de Emissor -->
+                    <div class="mb-4 p-3 border rounded bg-light">
+                        <label for="creator_emissor_type" class="form-label fw-bold">Criar como:</label>
+                        <select class="form-select" id="creator_emissor_type" name="creator_emissor_type" required onchange="toggleFormFields()">
+                            <option value="">Selecione o tipo de emissor...</option>
+                            {% for et in emissores_avail %}
+                            <option value="{{ et }}">{{ et }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Campos TCOE -->
+                    <div id="fields_tcoe" style="display: none;">
+                        <h6 class="text-primary border-bottom pb-2">Campos TCOE</h6>
+                        <div class="mb-3">
+                            <label for="nr_os" class="form-label">Nº OS <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="nr_os" name="nr_os">
+                        </div>
+                        <div class="mb-3">
+                            <label for="tipo_os" class="form-label">Tipo de OS <span class="text-danger">*</span></label>
+                            <select class="form-select" id="tipo_os" name="tipo_os">
+                                <option value="">Selecione...</option>
+                                <option value="Conclusão">Conclusão</option>
+                                <option value="Cancelamento">Cancelamento</option>
+                                <option value="Alienável">Alienável</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Campos COMREC -->
+                    <div id="fields_comrec" style="display: none;">
+                        <h6 class="text-primary border-bottom pb-2">Campos COMREC</h6>
+                        <div class="mb-3">
+                            <label for="nr_requisicao" class="form-label">Nº Requisição <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="nr_requisicao" name="nr_requisicao">
+                        </div>
+                        <div class="mb-3">
+                            <label for="danfe" class="form-label">DANFE <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="danfe" name="danfe">
+                        </div>
+                        <div class="mb-3">
+                            <label for="lote" class="form-label">Lote</label>
+                            <input type="text" class="form-control" id="lote" name="lote" onkeyup="toggleDataValidade()">
+                            <div class="form-text">Campo opcional</div>
+                        </div>
+                        <div class="mb-3" id="data_validade_div" style="display: none;">
+                            <label for="data_validade" class="form-label">Data de Validade <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="data_validade" name="data_validade">
+                        </div>
+                    </div>
+
+                    <!-- Campos Comuns -->
+                    <div id="fields_common" style="display: none;">
+                        <div class="mb-3">
+                            <label for="pn" class="form-label">PN (Part Number) <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="pn" name="pn">
+                        </div>
+                        <div class="mb-3">
+                            <label for="sn" class="form-label">SN (Serial Numbers)</label>
+                            <textarea class="form-control" id="sn" name="sn" rows="3"></textarea>
+                            <div class="form-text">TCOE: Obrigatório | COMREC: Opcional</div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="quantidade" class="form-label">Quantidade <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="quantidade" name="quantidade" min="1">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="ue" class="form-label">UE <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="ue" name="ue">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btn_submit_create" disabled>
+                        <i class="bi bi-check-circle"></i> Criar Requisição
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Editar Requisição -->
+<div class="modal fade" id="editRequisitionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-pencil-square"></i> Editar Dados da Requisição
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editForm">
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Atenção: A edição de dados não altera o status da requisição. Use com cuidado.
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="edit_reason" class="form-label fw-bold">Motivo da Edição <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="edit_reason" name="edit_reason" rows="2" required placeholder="Descreva por que você está alterando esta requisição..."></textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="edit_pn" class="form-label">PN</label>
+                            <input type="text" class="form-control" id="edit_pn" name="pn">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="edit_quantidade" class="form-label">Quantidade</label>
+                            <input type="number" class="form-control" id="edit_quantidade" name="quantidade">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit_ue" class="form-label">UE</label>
+                        <input type="text" class="form-control" id="edit_ue" name="ue">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit_sn" class="form-label">SN</label>
+                        <textarea class="form-control" id="edit_sn" name="sn" rows="2"></textarea>
+                    </div>
+
+                    <hr>
+                    <h6 class="text-muted">Campos Específicos</h6>
+
+                    <div id="edit_group_comrec">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_nr_requisicao" class="form-label">Nº Requisição (COMREC)</label>
+                                <input type="text" class="form-control" id="edit_nr_requisicao" name="nr_requisicao">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_danfe" class="form-label">DANFE (COMREC)</label>
+                                <input type="text" class="form-control" id="edit_danfe" name="danfe">
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_lote" class="form-label">Lote (COMREC)</label>
+                                <input type="text" class="form-control" id="edit_lote" name="lote">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_data_validade" class="form-label">Validade (COMREC)</label>
+                                <input type="date" class="form-control" id="edit_data_validade" name="data_validade">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="edit_group_tcoe" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_nr_os" class="form-label">Nº OS (TCOE)</label>
+                                <input type="text" class="form-control" id="edit_nr_os" name="nr_os">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_tipo_os" class="form-label">Tipo OS (TCOE)</label>
+                                <select class="form-select" id="edit_tipo_os" name="tipo_os">
+                                    <option value="">-</option>
+                                    <option value="Conclusão">Conclusão</option>
+                                    <option value="Cancelamento">Cancelamento</option>
+                                    <option value="Alienável">Alienável</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Exportar Excel -->
+<div class="modal fade" id="exportExcelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-excel"></i> Exportar Relatório</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('generate_excel_report') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="emissor" class="form-label">Setor (Opcional)</label>
+                        <select class="form-select" id="emissor" name="emissor">
+                            <option value="">Todos</option>
+                            {% for emissor in emissores_filter_list %}
+                            <option value="{{ emissor }}">{{ emissor }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Status (Opcional)</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="">Todos</option>
+                            <option value="Pendente">Pendente</option>
+                            <option value="Recebido">Recebido</option>
+                            <option value="Com Problema">Com Problema</option>
+                        </select>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="date_from" class="form-label">Data Início</label>
+                                <input type="date" class="form-control" id="date_from" name="date_from">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="date_to" class="form-label">Data Fim</label>
+                                <input type="date" class="form-control" id="date_to" name="date_to">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-download"></i> Baixar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nav-tabs .nav-link { color: #667eea; font-weight: 500; }
+    .nav-tabs .nav-link.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; }
+    .nav-tabs .nav-link:hover { border-color: #667eea; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleFormFields() {
+        const type = document.getElementById('creator_emissor_type').value;
+        const fieldsTcoe = document.getElementById('fields_tcoe');
+        const fieldsComrec = document.getElementById('fields_comrec');
+        const fieldsCommon = document.getElementById('fields_common');
+        const btnSubmit = document.getElementById('btn_submit_create');
+
+        // Reset display
+        fieldsTcoe.style.display = 'none';
+        fieldsComrec.style.display = 'none';
+        fieldsCommon.style.display = 'none';
+        btnSubmit.disabled = true;
+
+        // Reset required attributes
+        document.getElementById('nr_os').required = false;
+        document.getElementById('tipo_os').required = false;
+        document.getElementById('nr_requisicao').required = false;
+        document.getElementById('danfe').required = false;
+        document.getElementById('pn').required = false;
+        document.getElementById('quantidade').required = false;
+        document.getElementById('ue').required = false;
+
+        if (type) {
+            fieldsCommon.style.display = 'block';
+            document.getElementById('pn').required = true;
+            document.getElementById('quantidade').required = true;
+            document.getElementById('ue').required = true;
+            btnSubmit.disabled = false;
+
+            if (type === 'TCOE') {
+                fieldsTcoe.style.display = 'block';
+                document.getElementById('nr_os').required = true;
+                document.getElementById('tipo_os').required = true;
+                // SN is required for TCOE
+                document.getElementById('sn').placeholder = "Obrigatório para TCOE";
+            } else {
+                fieldsComrec.style.display = 'block';
+                document.getElementById('nr_requisicao').required = true;
+                document.getElementById('danfe').required = true;
+                document.getElementById('sn').placeholder = "Opcional para COMREC";
+            }
+        }
+    }
+
+    function toggleDataValidade() {
+        const loteInput = document.getElementById('lote');
+        const dataValidadeDiv = document.getElementById('data_validade_div');
+        const dataValidadeInput = document.getElementById('data_validade');
+
+        if (loteInput.value.trim().length > 0) {
+            dataValidadeDiv.style.display = 'block';
+            dataValidadeInput.required = true;
+        } else {
+            dataValidadeDiv.style.display = 'none';
+            dataValidadeInput.required = false;
+            dataValidadeInput.value = '';
+        }
+    }
+
+    function openEditModalFromData(button) {
+        // Read data from attributes
+        const d = button.dataset;
+        
+        // Set Action URL
+        document.getElementById('editForm').action = '/requisition/' + d.id + '/update';
+
+        // Fill Fields
+        document.getElementById('edit_pn').value = d.pn;
+        document.getElementById('edit_sn').value = d.sn;
+        document.getElementById('edit_quantidade').value = d.qtd;
+        document.getElementById('edit_ue').value = d.ue;
+        document.getElementById('edit_danfe').value = d.danfe;
+        document.getElementById('edit_lote').value = d.lote;
+        document.getElementById('edit_nr_requisicao').value = d.reqNo;
+        document.getElementById('edit_nr_os').value = d.osNo;
+        document.getElementById('edit_tipo_os').value = d.tipoOs;
+        
+        // Handle Date
+        if (d.validade && d.validade !== 'None') {
+            document.getElementById('edit_data_validade').value = d.validade;
+        } else {
+           document.getElementById('edit_data_validade').value = ''; 
+        }
+        
+        // Toggle Visibility based on Creator Type
+        const creatorType = d.creatorType; // 'TCOE' or others
+        const groupComrec = document.getElementById('edit_group_comrec');
+        const groupTcoe = document.getElementById('edit_group_tcoe');
+        
+        if (creatorType === 'TCOE') {
+            if(groupComrec) groupComrec.style.display = 'none';
+            if(groupTcoe) groupTcoe.style.display = 'block';
+            if(groupComrec) groupComrec.style.display = 'block';
+            if(groupTcoe) groupTcoe.style.display = 'none';
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('editRequisitionModal'));
+        modal.show();
+    }
+
+    // Prevent double submission
+    document.addEventListener('DOMContentLoaded', function() {
+        const forms = document.querySelectorAll('form');
+        forms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                // Ignore GET forms (search)
+                if (this.method === 'get') return;
+                
+                // If form is valid (HTML5 validation)
+                if (this.checkValidity()) {
+                    const btn = this.querySelector('button[type="submit"]');
+                    if (btn && !btn.disabled) {
+                        btn.disabled = true;
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processando...';
+                        
+                        // Re-enable after 10s (safety net)
+                        setTimeout(() => {
+                            btn.disabled = false;
+                            btn.innerHTML = originalText;
+                        }, 10000);
+                    }
+                }
+            });
+        });
+    });
+    // --- Bulk Actions Logic ---
+    function toggleSelectAll(tab) {
+        if (tab === 'active') {
+             const activePane = document.querySelector('.tab-pane.active');
+             if (activePane) tab = activePane.id;
+        }
+        const selectAllCheckbox = document.getElementById(`select-all-${tab}`);
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}`);
+        checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+    }
+
+    function getSelectedIds(tab) {
+        if (tab === 'active') {
+             const activePane = document.querySelector('.tab-pane.active');
+             if (activePane) tab = activePane.id;
+        }
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}:checked`);
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+
+    function submitBulkAction(tab, url) {
+        const selectedIds = getSelectedIds(tab);
+
+        if (selectedIds.length === 0) {
+            alert('Por favor, selecione pelo menos uma requisição!');
+            return;
+        }
+        
+        // Criar form temporário
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = url;
+        form.style.display = 'none';
+        
+        selectedIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'requisition_ids[]';
+            input.value = id;
+            form.appendChild(input);
+        });
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+</script>
+{% endblock %}

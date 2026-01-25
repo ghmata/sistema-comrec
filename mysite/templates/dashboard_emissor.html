@@ -16,10 +16,15 @@
                     </span>
                     {% endif %}
                 </h5>
-                <button type="button" class="btn btn-light" data-bs-toggle="modal"
-                    data-bs-target="#newRequisitionModal">
-                    <i class="bi bi-plus-circle"></i> Nova Requisição
-                </button>
+                <div>
+                    <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#exportExcelModal">
+                        <i class="bi bi-file-earmark-excel"></i> Exportar
+                    </button>
+                    <button type="button" class="btn btn-light" data-bs-toggle="modal"
+                        data-bs-target="#newRequisitionModal">
+                        <i class="bi bi-plus-circle"></i> Nova Requisição
+                    </button>
+                </div>
             </div>
             <div class="card-body">
                 <!-- NOVA FEATURE: Barra de Pesquisa -->
@@ -37,6 +42,13 @@
                     <small class="text-muted">Buscando por: "{{ search_query }}"</small>
                     {% endif %}
                 </form>
+
+                <!-- Ações em Massa -->
+                <div class="mb-3 d-flex justify-content-end">
+                    <button type="button" class="btn btn-warning me-2" onclick="submitBulkAction('active', '{{ url_for('bulk_view') }}')">
+                        <i class="bi bi-check2-all"></i> Visualizar Selecionadas
+                    </button>
+                </div>
 
                 <!-- Abas de Navegação -->
                 <ul class="nav nav-tabs mb-3" id="requisitionTabs" role="tablist">
@@ -74,24 +86,37 @@
                             <table class="table table-hover">
                                 <thead>
                                     <tr>
+                                        <th><input type="checkbox" id="select-all-pending" onclick="toggleSelectAll('pending')"></th>
                                         <th>Data</th>
                                         <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
                                         </th>
                                         <th>PN</th>
                                         <th>Qtd</th>
                                         <th>Status</th>
+                                        <th>Cadastrado por</th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for req in pending_reqs %}
-                                    <tr {% if req.has_unread_observations_by_emissor() %}class="unread-row" {% endif %}>
-                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-pending" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Nova mensagem"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
                                         <td>{{ req.get_requisition_number() }}</td>
-                                        <td><strong>{{ req.pn }}</strong> <small class="text-muted">(DEBUG: "{{
-                                                req.status }}")</small></td>
+                                        <td><strong>{{ req.pn }}</strong></td>
                                         <td>{{ req.quantidade }}</td>
                                         <td><span class="badge bg-warning text-dark">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
                                         <td>
                                             {% if req.id in unread_req_ids %}
                                             <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
@@ -123,24 +148,37 @@
                             <table class="table table-hover">
                                 <thead>
                                     <tr>
+                                        <th><input type="checkbox" id="select-all-received" onclick="toggleSelectAll('received')"></th>
                                         <th>Data</th>
                                         <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
                                         </th>
                                         <th>PN</th>
                                         <th>Qtd</th>
                                         <th>Status</th>
+                                        <th>Cadastrado por</th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for req in received_reqs %}
                                     <tr>
-                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td><input type="checkbox" class="req-checkbox-received" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Nova mensagem"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
                                         <td>{{ req.get_requisition_number() }}</td>
-                                        <td><strong>{{ req.pn }}</strong> <small class="text-muted">(DEBUG: "{{
-                                                req.status }}")</small></td>
+                                        <td><strong>{{ req.pn }}</strong></td>
                                         <td>{{ req.quantidade }}</td>
                                         <td><span class="badge bg-success">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
                                         <td>
                                             {% if req.id in unread_req_ids %}
                                             <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
@@ -172,24 +210,37 @@
                             <table class="table table-hover">
                                 <thead>
                                     <tr>
+                                        <th><input type="checkbox" id="select-all-problem" onclick="toggleSelectAll('problem')"></th>
                                         <th>Data</th>
                                         <th>{{ 'Nº OS' if current_user.emissor_type == 'TCOE' else 'Nº Requisição' }}
                                         </th>
                                         <th>PN</th>
                                         <th>Qtd</th>
                                         <th>Status</th>
+                                        <th>Cadastrado por</th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for req in problem_reqs %}
-                                    <tr {% if req.has_unread_observations_by_emissor() %}class="unread-row" {% endif %}>
-                                        <td>{{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <tr>
+                                        <td><input type="checkbox" class="req-checkbox-problem" value="{{ req.id }}"></td>
+                                        <td>
+                                            {% if req.id in unread_req_ids %}
+                                                {% if req.status == 'Recebido' %}
+                                                <span class="dot bg-success" title="Feedback: Recebido"></span>
+                                                {% elif req.status == 'Com Problema' %}
+                                                <span class="dot bg-danger" title="Feedback: Com Problema"></span>
+                                                {% else %}
+                                                <span class="dot bg-warning" title="Nova mensagem"></span>
+                                                {% endif %}
+                                            {% endif %}
+                                            {{ req.data_criacao.strftime('%d/%m/%Y %H:%M') }}</td>
                                         <td>{{ req.get_requisition_number() }}</td>
-                                        <td><strong>{{ req.pn }}</strong> <small class="text-danger">(DEBUG: "{{
-                                                req.status }}")</small></td>
+                                        <td><strong>{{ req.pn }}</strong></td>
                                         <td>{{ req.quantidade }}</td>
                                         <td><span class="badge bg-danger">{{ req.status }}</span></td>
+                                        <td><small class="text-dark"><strong>{{ req.creator.get_display_name() }}</strong></small></td>
                                         <td>
                                             {% if req.id in unread_req_ids %}
                                             <span class="badge bg-danger me-2" title="Novas mensagens não lidas">
@@ -350,6 +401,54 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Exportar Excel -->
+<div class="modal fade" id="exportExcelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-excel"></i> Exportar Relatório</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('generate_excel_report') }}">
+                <div class="modal-body">
+                    <p class="text-muted">Gera um arquivo Excel (.xlsx) com as requisições do seu setor.</p>
+                    
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Status (Opcional)</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="">Todos</option>
+                            <option value="Pendente">Pendente</option>
+                            <option value="Recebido">Recebido</option>
+                            <option value="Com Problema">Com Problema</option>
+                        </select>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="date_from" class="form-label">Data Início</label>
+                                <input type="date" class="form-control" id="date_from" name="date_from">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="date_to" class="form-label">Data Fim</label>
+                                <input type="date" class="form-control" id="date_to" name="date_to">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-download"></i> Baixar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_css %}
@@ -401,6 +500,52 @@
             dataValidadeInput.required = false;
             dataValidadeInput.value = ''; // Limpar valor
         }
+    }
+
+    // --- Bulk Actions Logic ---
+    function toggleSelectAll(tab) {
+        if (tab === 'active') {
+             const activePane = document.querySelector('.tab-pane.active');
+             if (activePane) tab = activePane.id;
+        }
+        const selectAllCheckbox = document.getElementById(`select-all-${tab}`);
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}`);
+        checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+    }
+
+    function getSelectedIds(tab) {
+        if (tab === 'active') {
+             const activePane = document.querySelector('.tab-pane.active');
+             if (activePane) tab = activePane.id;
+        }
+        const checkboxes = document.querySelectorAll(`.req-checkbox-${tab}:checked`);
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+
+    function submitBulkAction(tab, url) {
+        const selectedIds = getSelectedIds(tab);
+
+        if (selectedIds.length === 0) {
+            alert('Por favor, selecione pelo menos uma requisição!');
+            return;
+        }
+        
+        // Criar form temporário
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = url;
+        form.style.display = 'none';
+        
+        selectedIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'requisition_ids[]';
+            input.value = id;
+            form.appendChild(input);
+        });
+        
+        document.body.appendChild(form);
+        form.submit();
     }
 </script>
 {% endblock %}

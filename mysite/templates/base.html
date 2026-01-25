@@ -167,6 +167,14 @@
         .container-fluid {
             z-index: 1 !important;
         }
+
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
     </style>
 
     {% block extra_css %}{% endblock %}
@@ -193,13 +201,17 @@
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
                             data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> {{ current_user.username }}
+                            <i class="bi bi-person-circle"></i> {{ current_user.get_display_name() }}
                             {% if current_user.emissor_type %}
                             <span class="badge bg-info">{{ current_user.emissor_type }}</span>
                             {% elif current_user.role == 'tsre' %}
                             <span class="badge bg-success">TSRE</span>
+                            {# --- SISTEMA DE NOTIFICAÇÕES (NOVO) --- #}
+
                             {% elif current_user.role == 'admin' %}
                             <span class="badge bg-danger">Admin</span>
+                            {% elif current_user.role == 'secao_comrec' %}
+                            <span class="badge bg-info text-dark">SEÇÃO COMREC</span>
                             {% endif %}
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">

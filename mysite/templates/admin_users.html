@@ -8,9 +8,20 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="bi bi-people-fill"></i> Gestão de Usuários</h5>
-                <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#createUserModal">
-                    <i class="bi bi-plus-circle"></i> Novo Usuário
-                </button>
+                <div>
+                    {% if show_all %}
+                    <a href="{{ url_for('admin_users', show_all=0) }}" class="btn btn-outline-secondary me-2">
+                        <i class="bi bi-eye-slash"></i> Ocultar Inativos
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('admin_users', show_all=1) }}" class="btn btn-outline-secondary me-2">
+                        <i class="bi bi-eye"></i> Ver Inativos
+                    </a>
+                    {% endif %}
+                    <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                        <i class="bi bi-plus-circle"></i> Novo Usuário
+                    </button>
+                </div>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -19,15 +30,17 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Username</th>
+                                <th>Nome Exibição</th>
                                 <th>Perfil</th>
                                 <th>Tipo Emissor</th>
                                 <th>Admin</th>
+                                <th>Status</th>
                                 <th>Ações</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for user in users %}
-                            <tr>
+                            <tr class="{% if not user.active %}table-secondary text-muted{% endif %}">
                                 <td>{{ user.id }}</td>
                                 <td>
                                     <strong>{{ user.username }}</strong>
@@ -35,6 +48,7 @@
                                     <span class="badge bg-info">Você</span>
                                     {% endif %}
                                 </td>
+                                <td>{{ user.full_name or '-' }}</td>
                                 <td>
                                     {% if user.role == 'admin' %}
                                     <span class="badge bg-danger">Admin</span>
@@ -42,6 +56,8 @@
                                     <span class="badge bg-success">TSRE</span>
                                     {% elif user.role == 'emissor' %}
                                     <span class="badge bg-primary">Emissor</span>
+                                    {% elif user.role == 'secao_comrec' %}
+                                    <span class="badge bg-info text-dark">SEÇÃO COMREC</span>
                                     {% endif %}
                                 </td>
                                 <td>{{ user.emissor_type or '-' }}</td>
@@ -53,14 +69,21 @@
                                     {% endif %}
                                 </td>
                                 <td>
+                                    {% if user.active %}
+                                    <span class="badge bg-success">Ativo</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Inativo</span>
+                                    {% endif %}
+                                </td>
+                                <td>
                                     {% if user.id != current_user.id %}
                                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal"
                                         data-bs-target="#resetPasswordModal{{ user.id }}">
                                         <i class="bi bi-key"></i> Resetar Senha
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal"
+                                    <button type="button" class="btn btn-sm {% if user.active %}btn-danger{% else %}btn-dark{% endif %}" data-bs-toggle="modal"
                                         data-bs-target="#deleteUserModal{{ user.id }}">
-                                        <i class="bi bi-trash"></i> Excluir
+                                        <i class="bi bi-trash"></i> {% if user.active %}Excluir{% else %}Excluir{% endif %}
                                     </button>
                                     {% else %}
                                     <span class="text-muted">-</span>
@@ -68,59 +91,6 @@
                                 </td>
                             </tr>
 
-                            <!-- Modal Resetar Senha -->
-                            <div class="modal fade" id="resetPasswordModal{{ user.id }}" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Resetar Senha - {{ user.username }}</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <form method="POST" action="{{ url_for('reset_user_password', id=user.id) }}">
-                                            <div class="modal-body">
-                                                <div class="mb-3">
-                                                    <label for="new_password{{ user.id }}" class="form-label">Nova
-                                                        Senha</label>
-                                                    <input type="password" class="form-control"
-                                                        id="new_password{{ user.id }}" name="new_password" required
-                                                        minlength="3">
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer">
-                                                <button type="button" class="btn btn-secondary"
-                                                    data-bs-dismiss="modal">Cancelar</button>
-                                                <button type="submit" class="btn btn-warning">Resetar Senha</button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Modal Excluir Usuário -->
-                            <div class="modal fade" id="deleteUserModal{{ user.id }}" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Excluir Usuário</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <p>Tem certeza que deseja excluir o usuário <strong>{{ user.username
-                                                    }}</strong>?</p>
-                                            <p class="text-danger"><i class="bi bi-exclamation-triangle"></i> Esta ação
-                                                não pode ser desfeita!</p>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary"
-                                                data-bs-dismiss="modal">Cancelar</button>
-                                            <form method="POST" action="{{ url_for('delete_user', id=user.id) }}"
-                                                style="display: inline;">
-                                                <button type="submit" class="btn btn-danger">Excluir</button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                             {% endfor %}
                         </tbody>
                     </table>
@@ -129,6 +99,72 @@
         </div>
     </div>
 </div>
+
+<!-- Modais de Usuários (Moved outside table for proper Z-Index) -->
+{% for user in users %}
+<!-- Modal Resetar Senha -->
+<div class="modal fade" id="resetPasswordModal{{ user.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Resetar Senha - {{ user.username }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('reset_user_password', id=user.id) }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="new_password{{ user.id }}" class="form-label">Nova
+                            Senha</label>
+                        <input type="password" class="form-control"
+                            id="new_password{{ user.id }}" name="new_password" required
+                            minlength="3">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Resetar Senha</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Excluir Usuário -->
+<div class="modal fade" id="deleteUserModal{{ user.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Excluir Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza que deseja excluir o usuário <strong>{{ user.username }}</strong>?</p>
+                {% if user.active %}
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Se o usuário tiver histórico, ele será apenas <strong>DESATIVADO</strong>.
+                </div>
+                {% else %}
+                <div class="alert alert-secondary">
+                    <i class="bi bi-info-circle"></i> O usuário já está inativo.
+                </div>
+                {% endif %}
+            </div>
+            </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary"
+                    data-bs-dismiss="modal">Cancelar</button>
+                <form method="POST" action="{{ url_for('delete_user', id=user.id) }}"
+                    style="display: inline;">
+                    <button type="submit" class="btn btn-danger">Confirmar Exclusão</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
 
 <!-- Modal Criar Usuário -->
 <div class="modal fade" id="createUserModal" tabindex="-1">
@@ -141,7 +177,12 @@
             <form method="POST" action="{{ url_for('create_user') }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label for="username" class="form-label">Username</label>
+                        <label for="full_name" class="form-label">Nome de Exibição</label>
+                        <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Nome que aparecerá nos relatórios">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username (Login)</label>
                         <input type="text" class="form-control" id="username" name="username" required>
                     </div>
 
@@ -158,6 +199,7 @@
                             <option value="admin">Admin</option>
                             <option value="tsre">TSRE</option>
                             <option value="emissor">Emissor</option>
+                            <option value="secao_comrec">SEÇÃO COMREC</option>
                         </select>
                     </div>
 
