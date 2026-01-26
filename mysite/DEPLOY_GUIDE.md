@@ -167,11 +167,20 @@ Você deve ver a mensagem: **"✓ Usuários padrão criados com sucesso!"**
 
 ---
 
----
-
 ## 🔐 Passo 9: Fazer Login
 
-Utilize as credenciais de acesso configuradas para o seu ambiente. 
+Use as credenciais padrão:
+
+| Usuário | Senha | Perfil |
+|---------|-------|--------|
+| admin | admin | Administrador |
+| tsre | 123 | TSRE (Auditor) |
+| comrec_a | 123 | COMREC A |
+| comrec_b | 123 | COMREC B |
+| comrec_c | 123 | COMREC C |
+| comrec_d | 123 | COMREC D |
+| comrec_sss | 123 | COMREC SSS |
+| tcoe | 123 | TCOE |
 
 ---
 
