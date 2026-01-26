@@ -354,18 +354,8 @@ def init_database():
         
         # Verificar se já existem usuários
         if User.query.count() == 0:
-            # Criar usuários padrão (usernames sem underline)
-            users_data = [
-                {'username': 'admin', 'password': 'admin', 'role': 'admin', 'emissor_type': None, 'is_admin': True},
-                {'username': 'visualizador', 'password': '123', 'role': 'visualizador', 'emissor_type': None, 'is_admin': False},
-                {'username': 'tsre', 'password': '123', 'role': 'tsre', 'emissor_type': None, 'is_admin': False},
-                {'username': 'comreca', 'password': '123', 'role': 'emissor', 'emissor_type': 'COMREC A', 'is_admin': False},
-                {'username': 'comrecb', 'password': '123', 'role': 'emissor', 'emissor_type': 'COMREC B', 'is_admin': False},
-                {'username': 'comrecc', 'password': '123', 'role': 'emissor', 'emissor_type': 'COMREC C', 'is_admin': False},
-                {'username': 'comrecd', 'password': '123', 'role': 'emissor', 'emissor_type': 'COMREC D', 'is_admin': False},
-                {'username': 'comrecsss', 'password': '123', 'role': 'emissor', 'emissor_type': 'COMREC SSS', 'is_admin': False},
-                {'username': 'tcoe', 'password': '123', 'role': 'emissor', 'emissor_type': 'TCOE', 'is_admin': False},
-            ]
+            # Usuários devem ser criados via script de migração ou painel admin
+            users_data = []
             
             for user_data in users_data:
                 user = User(
@@ -378,7 +368,8 @@ def init_database():
                 db.session.add(user)
             
             db.session.commit()
-            print("✓ Usuários padrão criados com sucesso!")
+            if users_data:
+                print("✓ Usuários padrão criados com sucesso!")
 
 
 # ==================== ROTAS DE AUTENTICAÇÃO ====================
